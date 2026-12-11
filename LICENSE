@@ -1,7 +1,7 @@
 lockfile/
-├── lock.py
-├── index.html
-├── requirements.txt
-├── README.md
 ├── .gitignore
-└── LICENSE
+├── LICENSE
+├── README.md
+├── index.html
+├── lock.py
+└── requirements.txt
