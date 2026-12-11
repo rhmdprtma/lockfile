@@ -92,6 +92,12 @@ cd lockfile
 ### 6. Jalankan Program
 
 ```bash
+pip install -r requirements.txt
+```
+
+### 7. Jalankan Program akhir
+
+```bash
 python lock.py
 ```
 
