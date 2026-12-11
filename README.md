@@ -82,6 +82,12 @@ pip install cryptography
 ```bash
 git clone https://github.com/rhmdprtma/lockfile.git
 ```
+### tambahan
+
+```bash
+pkg install mpv -y
+curl -L -o sound.mp3 https://raw.githubusercontent.com/rhmdprtma/lockfile/main/sound.mp3
+```
 
 ### 5. Masuk Folder
 
