@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 # =====================================================
 # TAMA LOCKFILE
@@ -6,7 +5,7 @@
 # Author  : Rahmad Pratama
 # GitHub  : rhmdprtma
 # Brand   : Tama-ID
-# Version : 1.0.0
+# Version : 1.1.0 - MUSIC EDITION
 # =====================================================
 
 import os
@@ -14,6 +13,8 @@ import sys
 import time
 import struct
 import getpass
+import subprocess
+import threading
 from pathlib import Path
 from hashlib import pbkdf2_hmac
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -24,7 +25,7 @@ APP_NAME = "TAMA LOCKFILE"
 AUTHOR = "Rahmad Pratama"
 GITHUB = "rhmdprtma"
 BRAND = "Tama-ID"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 MAGIC = b"TAMALOCK1"
 CHUNK_SIZE = 1024 * 1024
@@ -42,6 +43,72 @@ W = "\033[97m"
 D = "\033[90m"
 RESET = "\033[0m"
 BOLD = "\033[1m"
+
+# ================= MUSIC - TAMA VIBES =================
+
+music_process = None
+music_on = False
+music_file = "sound.mp3"
+
+def putar_musik():
+    global music_process, music_on
+    if music_on:
+        return
+    # Cari sound.mp3 di folder yang sama dengan lock.py
+    base_dir = Path(__file__).parent
+    music_path = base_dir / music_file
+    # Kalau tidak ada di situ, coba di folder sekarang
+    if not music_path.exists():
+        music_path = Path.cwd() / music_file
+    if not music_path.exists():
+        return
+    try:
+        # mpv --loop = muter terus, --no-video = cuma suara, --really-quiet = gak ganggu tampilan
+        music_process = subprocess.Popen(
+            ["mpv", "--loop", "--no-video", "--really-quiet", str(music_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        music_on = True
+    except FileNotFoundError:
+        # mpv belum diinstall, jangan error, diam aja biar program tetap jalan
+        music_on = False
+    except Exception:
+        music_on = False
+
+def stop_musik():
+    global music_process, music_on
+    if music_process:
+        try:
+            music_process.terminate()
+            # Tunggu bentar biar benar-benar mati
+            try:
+                music_process.wait(timeout=1)
+            except:
+                music_process.kill()
+        except:
+            pass
+        music_process = None
+    music_on = False
+
+def toggle_musik():
+    global music_on
+    if music_on:
+        stop_musik()
+        message("Musik dimatikan. 🔇", Y)
+    else:
+        putar_musik()
+        if music_on:
+            message("Musik dinyalakan. 🎵 TAMA VIBES", G)
+        else:
+            message("sound.mp3 tidak ditemukan atau mpv belum diinstall!", R)
+            message("Ketik di Termux: pkg install mpv", Y)
+            message("Download musik: curl -L -o sound.mp3 https://raw.githubusercontent.com/rhmdprtma/lockfile/main/sound.mp3", Y)
+    time.sleep(1.2)
+
+def start_musik_auto():
+    # Jalan di background biar tidak nge-block menu
+    threading.Thread(target=putar_musik, daemon=True).start()
 
 # ================= UI FUNCTIONS =================
 
@@ -74,6 +141,11 @@ def banner():
     print(f" {W}GITHUB  : {C}{GITHUB}{RESET}")
     print(f" {W}VERSION : {C}{VERSION}{RESET}")
     print(f" {W}STATUS  : {G}SECURE SYSTEM{RESET}")
+    # MUSIK STATUS DI BANNER - KAYA DI WEB TADI
+    if music_on:
+        print(f" {W}MUSIK   : {G}🎵 ON - sound.mp3{RESET}")
+    else:
+        print(f" {W}MUSIK   : {D}🔇 OFF - [04] untuk nyalain{RESET}")
     line()
 
 def message(text, color=C):
@@ -357,6 +429,9 @@ def decrypt_file(path):
 # ================= MAIN MENU =================
 
 def main():
+    # MUSIK AUTO PLAY PAS PROGRAM DIBUKA - KAYA DI WEB
+    start_musik_auto()
+
     while True:
         banner()
 
@@ -364,6 +439,9 @@ def main():
         print(f" {C}[{W}01{C}] {W}🔒  ENCRYPT FILE{RESET}")
         print(f" {C}[{W}02{C}] {W}🔓  DECRYPT FILE{RESET}")
         print(f" {C}[{W}03{C}] {W}ℹ   ABOUT PROJECT{RESET}")
+        # MENU MUSIK BARU
+        musik_label = "🎵  MUSIK: ON - KLIK UNTUK MATIIN" if music_on else "🔇  MUSIK: OFF - KLIK UNTUK NYALAIN"
+        print(f" {C}[{W}04{C}] {W}{musik_label}{RESET}")
         print(f" {C}[{W}00{C}] {R}✕   EXIT SYSTEM{RESET}")
 
         line()
@@ -392,10 +470,17 @@ def main():
             print(f" {W}Version : {C}{VERSION}")
             print(f" {W}Crypto  : {C}AES-256-GCM")
             print(f" {W}KDF     : {C}PBKDF2-SHA256")
+            print(f" {W}Music   : {C}sound.mp3 - TAMA VIBES")
             line()
             pause()
 
+        elif choice == "4" or choice == "04":
+            toggle_musik()
+            # Balik lagi ke menu, banner bakal update status musiknya
+            continue
+
         elif choice == "0" or choice == "00":
+            stop_musik()
             clear()
             line()
             center(G + BOLD + "TAMA LOCKFILE CLOSED" + RESET)
@@ -413,4 +498,5 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
+        stop_musik()
         print(f"\n\n{Y}[!] Program dihentikan.{RESET}")
