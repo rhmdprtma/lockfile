@@ -1,0 +1,399 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080b14">
+<title>TAMA LOCKFILE</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b14;color:#edf2ff;
+ font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+ padding:22px 16px 40px
+}
+.container{max-width:480px;margin:auto}
+header{text-align:center;padding:30px 5px}
+.logo{
+ width:76px;height:76px;margin:auto;border-radius:23px;
+ display:grid;place-items:center;font-size:36px;
+ background:linear-gradient(145deg,#263b66,#101626);
+ border:1px solid #536a9b
+}
+h1{font-size:26px;letter-spacing:2px;margin:17px 0 7px}
+.subtitle{font-size:11px;letter-spacing:2px;color:#8297c5}
+.brand{font-size:12px;color:#7199ed;margin-top:12px}
+.card{
+ background:#111927;border:1px solid #293750;
+ border-radius:18px;padding:20px;margin-bottom:16px
+}
+.tabs{display:flex;gap:9px;margin-bottom:22px}
+.tab{
+ flex:1;padding:13px 5px;border:1px solid #35445e;
+ border-radius:11px;background:#192337;color:#aab9d4;
+ font-weight:bold
+}
+.tab.active{background:#294675;color:white;border-color:#638ce0}
+h3{font-size:15px;margin:0 0 15px}
+.upload{
+ display:block;text-align:center;padding:28px 12px;
+ border:1px dashed #58729e;border-radius:14px;
+ background:#0b1321
+}
+.upload .emoji{font-size:37px}
+.upload strong{display:block;margin:10px 0}
+.upload small{color:#8494b1}
+input[type=file]{display:none}
+.password{
+ width:100%;padding:15px;margin-top:15px;
+ background:#090f1b;color:white;border:1px solid #34445f;
+ border-radius:11px;font-size:15px;outline:none
+}
+.password:focus{border-color:#7098ef}
+button{cursor:pointer}
+.action{
+ width:100%;padding:16px;margin-top:16px;
+ border:0;border-radius:11px;background:#416fd1;
+ color:white;font-weight:bold;font-size:14px
+}
+.action:disabled{opacity:.5}
+.status{
+ display:none;margin-top:16px;padding:14px;
+ border-radius:11px;background:#192b41;
+ color:#c7dcff;font-size:13px;line-height:1.7;
+ overflow-wrap:anywhere;white-space:pre-wrap
+}
+.status.error{background:#381d29;color:#ffb8c6}
+.fileinfo{
+ display:none;margin-top:12px;padding:12px;
+ border-radius:10px;background:#192337;
+ color:#b7c8e5;font-size:12px;overflow-wrap:anywhere
+}
+.info{font-size:12px;line-height:1.9;color:#91a0b9}
+.footer{text-align:center;color:#64728c;font-size:11px;padding:22px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <div class="logo">🔐</div>
+ <h1>TAMA LOCKFILE</h1>
+ <div class="subtitle">ADVANCED FILE ENCRYPTION</div>
+ <div class="brand">AES-256-GCM SECURITY · BY TAMA-ID</div>
+</header>
+
+<section class="card">
+ <div class="tabs">
+  <button class="tab active" id="encTab">🔒 ENCRYPT</button>
+  <button class="tab" id="decTab">🔓 DECRYPT</button>
+ </div>
+
+ <h3 id="heading">Pilih file yang ingin dikunci</h3>
+
+ <label class="upload" for="fileInput">
+  <div class="emoji">📁</div>
+  <strong>PILIH FILE</strong>
+  <small>Foto · Video · Dokumen · File lainnya</small>
+ </label>
+
+ <input type="file" id="fileInput">
+
+ <div class="fileinfo" id="fileInfo"></div>
+
+ <input class="password" id="password"
+ type="password" placeholder="Masukkan password"
+ autocomplete="new-password">
+
+ <input class="password" id="confirm"
+ type="password" placeholder="Konfirmasi password"
+ autocomplete="new-password">
+
+ <button class="action" id="runButton">🔐 KUNCI FILE</button>
+
+ <div class="status" id="status"></div>
+</section>
+
+<section class="card">
+ <h3>🛡️ SECURITY INFORMATION</h3>
+ <div class="info">
+ ✓ AES-256-GCM encryption<br>
+ ✓ PBKDF2-SHA256 key derivation<br>
+ ✓ Random salt and IV<br>
+ ✓ Password tidak disimpan<br>
+ ✓ File asli tidak diubah<br>
+ ✓ Proses dilakukan di browser
+ </div>
+</section>
+
+<section class="card">
+ <h3>⚠️ PENTING</h3>
+ <div class="info">
+ File asli tetap dipertahankan. Hasil enkripsi
+ dibuat sebagai file baru dengan ekstensi .tama.
+ Password yang hilang tidak dapat dipulihkan.
+ Simpan backup dan jangan bagikan password.
+ </div>
+</section>
+
+<div class="footer">
+ TAMA LOCKFILE V1.0<br>
+ DEVELOPED BY TAMA-ID<br>
+ AUTHOR: RAHMAD PRATAMA<br>
+ GITHUB: rhmdprtma
+</div>
+
+</div>
+
+<script>
+"use strict";
+
+const MAGIC = new TextEncoder().encode("TAMALOCK1");
+const ITERATIONS = 600000;
+const SALT_LENGTH = 16;
+const IV_LENGTH = 12;
+
+let mode = "encrypt";
+let selectedFile = null;
+
+const $ = id => document.getElementById(id);
+
+const fileInput = $("fileInput");
+const password = $("password");
+const confirmPassword = $("confirm");
+const statusBox = $("status");
+const runButton = $("runButton");
+
+function showStatus(message,error=false){
+ statusBox.textContent=message;
+ statusBox.className=error?"status error":"status";
+ statusBox.style.display="block";
+}
+
+function setMode(value){
+ mode=value;
+ selectedFile=null;
+ fileInput.value="";
+ password.value="";
+ confirmPassword.value="";
+ $("fileInfo").style.display="none";
+ statusBox.style.display="none";
+
+ $("encTab").classList.toggle("active",value==="encrypt");
+ $("decTab").classList.toggle("active",value==="decrypt");
+
+ $("heading").textContent=value==="encrypt"
+ ? "Pilih file yang ingin dikunci"
+ : "Pilih file .tama yang ingin dibuka";
+
+ confirmPassword.style.display=value==="encrypt"?"block":"none";
+
+ runButton.textContent=value==="encrypt"
+ ? "🔐 KUNCI FILE"
+ : "🔓 BUKA FILE";
+}
+
+$("encTab").onclick=()=>setMode("encrypt");
+$("decTab").onclick=()=>setMode("decrypt");
+
+fileInput.addEventListener("change",()=>{
+ selectedFile=fileInput.files[0];
+
+ if(!selectedFile)return;
+
+ $("fileInfo").style.display="block";
+ $("fileInfo").textContent=
+ "FILE: "+selectedFile.name+
+ "\nSIZE: "+formatSize(selectedFile.size);
+});
+
+function formatSize(bytes){
+ if(bytes<1024)return bytes+" B";
+ if(bytes<1048576)return(bytes/1024).toFixed(2)+" KB";
+ if(bytes<1073741824)return(bytes/1048576).toFixed(2)+" MB";
+ return(bytes/1073741824).toFixed(2)+" GB";
+}
+
+function checkCrypto(){
+ if(!window.isSecureContext || !crypto.subtle){
+  throw new Error("Browser harus menggunakan HTTPS.");
+ }
+}
+
+async function deriveKey(pass,salt){
+ const material=await crypto.subtle.importKey(
+  "raw",new TextEncoder().encode(pass),
+  "PBKDF2",false,["deriveKey"]
+ );
+
+ return crypto.subtle.deriveKey({
+  name:"PBKDF2",
+  salt:salt,
+  iterations:ITERATIONS,
+  hash:"SHA-256"
+ },material,{
+  name:"AES-GCM",
+  length:256
+ },false,["encrypt","decrypt"]);
+}
+
+function saveFile(blob,name){
+ const file=new File([blob],name,{
+  type:"application/octet-stream"
+ });
+
+ if(navigator.canShare && navigator.canShare({files:[file]})){
+  return navigator.share({
+   files:[file],
+   title:"TAMA LOCKFILE"
+  });
+ }
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ return Promise.resolve();
+}
+
+async function encryptFile(file,pass){
+ showStatus("Menyiapkan sistem enkripsi...");
+
+ const salt=crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+ const iv=crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+
+ const key=await deriveKey(pass,salt);
+
+ showStatus("Membaca file...");
+
+ const original=await file.arrayBuffer();
+
+ showStatus("Melakukan enkripsi AES-256-GCM...");
+
+ const encrypted=await crypto.subtle.encrypt({
+  name:"AES-GCM",
+  iv:iv,
+  tagLength:128
+ },key,original);
+
+ const result=new Blob([
+  MAGIC,salt,iv,encrypted
+ ],{type:"application/octet-stream"});
+
+ showStatus("Menyiapkan file hasil enkripsi...");
+
+ await saveFile(result,file.name+".tama");
+
+ showStatus(
+  "✓ ENKRIPSI BERHASIL\n\n"+
+  "File asli : "+file.name+"\n"+
+  "File baru : "+file.name+".tama\n"+
+  "Ukuran : "+formatSize(result.size)+
+  "\n\nFile asli tetap utuh.\n"+
+  "Simpan file .tama ke aplikasi Files."
+ );
+}
+
+async function decryptFile(file,pass){
+ showStatus("Membaca file terenkripsi...");
+
+ const data=new Uint8Array(await file.arrayBuffer());
+ const headerLength=9+16+12;
+
+ if(data.length<headerLength+16){
+  throw new Error("File tidak valid atau terlalu kecil.");
+ }
+
+ for(let i=0;i<MAGIC.length;i++){
+  if(data[i]!==MAGIC[i]){
+   throw new Error("Format TAMA tidak valid.");
+  }
+ }
+
+ const salt=data.slice(9,25);
+ const iv=data.slice(25,37);
+ const encrypted=data.slice(headerLength);
+
+ const key=await deriveKey(pass,salt);
+
+ showStatus("Memverifikasi password dan dekripsi...");
+
+ const decrypted=await crypto.subtle.decrypt({
+  name:"AES-GCM",
+  iv:iv,
+  tagLength:128
+ },key,encrypted);
+
+ const name=file.name.slice(0,-5);
+
+ const result=new Blob([decrypted],{
+  type:"application/octet-stream"
+ });
+
+ await saveFile(result,name);
+
+ showStatus(
+  "✓ DEKRIPSI BERHASIL\n\n"+
+  "Nama file: "+name+
+  "\nUkuran: "+formatSize(result.size)+
+  "\n\nFile hasil siap disimpan ke Files."
+ );
+}
+
+runButton.addEventListener("click",async()=>{
+ try{
+  checkCrypto();
+
+  if(!selectedFile){
+   throw new Error("Pilih file terlebih dahulu.");
+  }
+
+  const pass=password.value;
+
+  if(pass.length<8){
+   throw new Error("Password minimal 8 karakter.");
+  }
+
+  if(mode==="encrypt" && pass!==confirmPassword.value){
+   throw new Error("Konfirmasi password tidak cocok.");
+  }
+
+  if(mode==="decrypt" && !selectedFile.name.endsWith(".tama")){
+   throw new Error("Pilih file berekstensi .tama.");
+  }
+
+  runButton.disabled=true;
+  runButton.textContent="MEMPROSES...";
+
+  if(mode==="encrypt"){
+   await encryptFile(selectedFile,pass);
+  }else{
+   await decryptFile(selectedFile,pass);
+  }
+
+ }catch(error){
+  console.error(error);
+  showStatus(
+   error.name==="OperationError"
+   ? "Password salah atau file mengalami kerusakan."
+   : error.message,
+   true
+  );
+ }finally{
+  runButton.disabled=false;
+  runButton.textContent=mode==="encrypt"
+   ?"🔐 KUNCI FILE"
+   :"🔓 BUKA FILE";
+ }
+});
+</script>
+</body>
+</html>
