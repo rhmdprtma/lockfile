@@ -1,0 +1,8 @@
+__pycache__/
+*.tama
+*.key
+*.txt
+*.jpg
+*.png
+*.mp4
+.DS_Store
